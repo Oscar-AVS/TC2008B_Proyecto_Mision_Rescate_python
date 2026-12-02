@@ -4,11 +4,17 @@
 
 ROWS = 6
 COLS = 8
+NUM_AGENTES = 6
 
 # Estados de casilla
 VACIA = 0
 METEORITO = 1
 RADIACION = 2
+
+# Tipos de POI (Punto de Interés)
+POI_NINGUNO = 0
+POI_FALSA_ALARMA = 1
+POI_EXTRATERRESTRE = 2
 
 # Estados de borde (paredes y compuertas)
 BORDE_ABIERTO = 0
@@ -31,7 +37,7 @@ COSTO_QUITAR_METEORITO = 1
 COSTO_NEUTRALIZAR_RADIACION = 2
 COSTO_GOLPE_PARED = 2          # 2 golpes (4 PA total) destruyen una pared intacta
 
-# Bolsa de POIs y condiciones de fin
+# Bolsa de POIs y condiciones de victoria/derrota
 TOTAL_EXTRATERRESTRES = 10
 TOTAL_FALSAS_ALARMAS = 5
 PDIS_EN_TABLERO = 3
