@@ -3,7 +3,7 @@
 # amenazas en el tablero cómo Tormenta, meteoritos, radiación, explosiones y propagación en
 # la simulación Misión Rescate Planeta TC2008B de María Fernanda Padmé Lakshmi Martinez Jara y Oscar Alexander Vilchis Soto
 
-from models.config import (
+from .config import (
     VACIA,
     METEORITO,
     RADIACION,

@@ -2,7 +2,7 @@
 # borders.py es el archivo donde se describe el comportamiento de paredes, compuertas y daño estructural e la simulación  Misión  Rescate 
 # Planeta TC2008B de María Fernanda Padmé Lakshmi Martinez Jara y Oscar Alexander Vilchis Soto
 
-from models.config import (
+from .config import (
     BORDE_ABIERTO,
     PARED_INTACTA,
     PUERTA_CERRADA,

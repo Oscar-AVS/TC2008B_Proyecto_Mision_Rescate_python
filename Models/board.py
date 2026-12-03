@@ -2,7 +2,7 @@
 # board.py es el archivo en donde se modela el tablero 6x8 y lectura del archivo de configuración inicial de
 # la simulación  Misión  Rescate Planeta TC2008B de María Fernanda Padmé Lakshmi Martinez Jara y Oscar Alexander Vilchis Soto
 
-from models.config import (
+from .config import (
     ROWS, 
     COLS, 
     VACIA, 
@@ -13,7 +13,7 @@ from models.config import (
     POI_FALSA_ALARMA, 
     POI_EXTRATERRESTRE,
 )
-from models.borders import GestorBordes
+from .borders import GestorBordes
 
 
 class Tablero:
@@ -66,6 +66,18 @@ class Tablero:
         for linea in lineas[27:31]:
             f_str, c_str = linea.split()
             self.salidas.append((int(f_str) - 1, int(c_str) - 1))
+
+        # registramos el perímetro sin agregar casillas transitables
+        direcciones = [(-1, 0), (0, -1), (1, 0), (0, 1)]
+        for r in range(self.rows):
+            for c in range(self.cols):
+                for bit, (dr, dc) in zip(matriz_paredes[r][c], direcciones):
+                    vecino = (r + dr, c + dc)
+                    if not self.dentro_de_limites(*vecino):
+                        estado = PARED_INTACTA
+                        if bit == "0":
+                            estado = PUERTA_CERRADA if (r, c) in self.salidas else BORDE_ABIERTO
+                        self.bordes.establecer_borde((r, c), vecino, estado)
 
     def _configurar_borde(self, celda_a, celda_b, tiene_pared, puertas):
         if (celda_a, celda_b) in puertas:
