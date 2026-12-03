@@ -58,6 +58,14 @@ class SpaceRescue(Model):
         self.mode = mode
         self.heuristic_weight = heuristic_weight
         self.board = Tablero(map_path)
+        # asociamos cada salida con el otro extremo de su compuerta
+        self.exit_doors = {
+            inside: outside
+            for (inside, outside), state in self.board.bordes.bordes.items()
+            if inside in self.board.salidas
+            and not self.board.dentro_de_limites(*outside)
+            and state in (rules.PUERTA_CERRADA, rules.PUERTA_ABIERTA)
+        }
         self.turn = 0
         self.rescued = 0
         self.lost = 0
@@ -125,6 +133,13 @@ class SpaceRescue(Model):
     def actions(self, astronaut):
         # reúne todas las acciones válidas que el astronauta puede pagar con sus PA actuales
         position = astronaut.position
+        exit_door = self.exit_doors.get(position)
+        if astronaut.carrying_alien and exit_door is not None:
+            # guardamos pa si todavía no alcanza para abrir la salida
+            if self.board.bordes.obtener_estado(position, exit_door) == rules.PUERTA_CERRADA:
+                if astronaut.action_points < rules.COSTO_PUERTA:
+                    return []
+                return [("open", exit_door, rules.COSTO_PUERTA)]
         options = []
         # si hay amenaza en la casilla actual, ofrece limpiarla
         if self.hazard_at(position) in CLEAR_COST:
@@ -155,7 +170,8 @@ class SpaceRescue(Model):
         astronaut.action_points -= cost
         self.spent_points += cost
         row, col = target
-        self.events.append({"tipo": kind, "id": astronaut.unique_id, "row": row, "col": col})
+        event = {"tipo": kind, "id": astronaut.unique_id, "row": row, "col": col}
+        self.events.append(event)
 
         if kind == "move":
             astronaut.position = target
@@ -165,12 +181,21 @@ class SpaceRescue(Model):
         elif kind == "clear":
             self.board.celdas[row][col] = rules.VACIA
         elif kind in ("open", "close"):
-            self.board.bordes.alternar_puerta(astronaut.position, target)
+            position = astronaut.position
+            changed = self.board.bordes.alternar_puerta(position, target)
+            if changed and self.exit_doors.get(position) == target:
+                # unity recibe ambos extremos del borde exterior
+                event.update({
+                    "rowA": position[0], "columnA": position[1],
+                    "rowB": row, "columnB": col,
+                    "state": self.board.bordes.obtener_estado(position, target),
+                })
+                self.rescue_at_exit(astronaut)
         elif kind == "hit":
             self.board.bordes.romper_pared(astronaut.position, target)
 
     def resolve_arrival(self, astronaut):
-        # revelamos la señal al entrar y rescatamos al llegar a la nave
+        # revelamos la señal al entrar en la casilla
         cell = astronaut.position
         row, col = cell
         point = self.hidden_points.pop(cell, rules.POI_NINGUNO)
@@ -180,7 +205,17 @@ class SpaceRescue(Model):
                 "tipo": "victim" if astronaut.carrying_alien else "falseAlarm",
                 "id": astronaut.unique_id, "row": row, "col": col,
             })
-        if astronaut.carrying_alien and cell in self.board.salidas:
+        self.rescue_at_exit(astronaut)
+
+    def rescue_at_exit(self, astronaut):
+        # entregamos la carga solo si la compuerta ya permite el paso
+        row, col = astronaut.position
+        exit_door = self.exit_doors.get(astronaut.position)
+        if (
+            astronaut.carrying_alien
+            and exit_door is not None
+            and self.board.bordes.es_transitable(astronaut.position, exit_door)
+        ):
             astronaut.carrying_alien = False
             self.rescued += 1
             self.events.append({"tipo": "rescue", "id": astronaut.unique_id, "row": row, "col": col})
@@ -188,6 +223,13 @@ class SpaceRescue(Model):
     def crossing_cost(self, astronaut, cell, neighbor):
         # estima el costo y la acción necesaria para pasar de cell a neighbor
         border = self.board.bordes.obtener_estado(cell, neighbor)
+        if self.exit_doors.get(cell) == neighbor:
+            # llegar a la nave incluye el costo de abrir la compuerta
+            if border == rules.PUERTA_CERRADA:
+                return rules.COSTO_PUERTA, "open"
+            if self.board.bordes.es_transitable(cell, neighbor):
+                return 0, None
+            return None, None
         cost = self.move_cost(astronaut, neighbor)
         action = "move"
         if cost is None:
@@ -234,7 +276,11 @@ class SpaceRescue(Model):
             if max_steps is not None and steps >= max_steps:
                 continue
 
-            for neighbor in self.board.vecinos_adyacentes(*cell):
+            neighbors = self.board.vecinos_adyacentes(*cell)
+            exit_door = self.exit_doors.get(cell)
+            if exit_door in goals:
+                neighbors.append(exit_door)
+            for neighbor in neighbors:
                 cost, action = self.crossing_cost(astronaut, cell, neighbor)
                 if cost is None or (action == "hit" and not allow_walls):
                     continue
@@ -276,7 +322,7 @@ class SpaceRescue(Model):
 
     def plan_action(self, astronaut, options):
         if astronaut.carrying_alien:
-            path = self.dijkstra(astronaut, self.board.salidas)
+            path = self.dijkstra(astronaut, self.exit_doors.values())
         else:
             self.assign_targets()
             goals = [point for point, owner in self.claims.items() if owner == astronaut.unique_id]
