@@ -45,8 +45,9 @@ y obtiene los datos de Mesa. Cada llamada a `step()` completa el turno de un ast
   sin carga. Abrir o cerrar cuesta 1 PA. Romper una pared cuesta 4 PA y suma
   1 de daño. Las explosiones conservan el daño gradual de paredes.
 - El PDI se revela al entrar. Una falsa alarma desaparece y una víctima se
-  carga de inmediato. Al llegar a la casilla de una salida se completa el
-  rescate. Se reponen hasta tres señales ocultas mientras haya reserva y espacio.
+  carga de inmediato. El rescate se completa desde la casilla de salida con la
+  compuerta exterior abierta. Si está cerrada, abrirla cuesta 1 PA. Se reponen
+  hasta tres señales ocultas mientras haya reserva y espacio.
 - Una casilla que se vuelve radiactiva destruye su PDI y aturde a los
   astronautas presentes. Cada astronauta pierde la víctima que cargaba y
   vuelve a la nave más cercana por distancia Manhattan. En empate se usa
