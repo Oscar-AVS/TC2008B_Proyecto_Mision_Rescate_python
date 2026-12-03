@@ -1,8 +1,8 @@
 # Oscar Alexander Vilchis Soto -A01713207
-# walls.py es el archivo donde se describe el comportamiento de paredes, compuertas y daño estructural e la simulación  Misión  Rescate 
+# borders.py es el archivo donde se describe el comportamiento de paredes, compuertas y daño estructural e la simulación  Misión  Rescate 
 # Planeta TC2008B de María Fernanda Padmé Lakshmi Martinez Jara y Oscar Alexander Vilchis Soto
 
-from config import (
+from models.config import (
     BORDE_ABIERTO,
     PARED_INTACTA,
     PUERTA_CERRADA,
@@ -41,7 +41,7 @@ class GestorBordes:
             return True
         return False
 
-    # Aplica 1 de daño a una pared: intacta a dañada a abierta (o None si no hay pared)
+    # Aplica 1 de daño a una pared para que pase de intacta a dañada a abierta (o None si no hay pared)
     def golpear_pared(self, c1, c2):
         estado = self.obtener_estado(c1, c2)
         if estado == PARED_INTACTA:
