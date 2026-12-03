@@ -6,6 +6,9 @@ ROWS = 6
 COLS = 8
 NUM_AGENTES = 6
 
+# posiciones iniciales de unity en orden de id
+POSICIONES_INICIALES = [(1, 1), (2, 3), (1, 6), (3, 1), (4, 6), (4, 3)]
+
 # Estados de casilla
 VACIA = 0
 METEORITO = 1
