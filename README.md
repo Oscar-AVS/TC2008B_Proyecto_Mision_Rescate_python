@@ -7,7 +7,7 @@ Simulación en Python y Mesa de seis astronautas que rescatan extraterrestres. I
 Usa Python 3.12 o posterior.
 
 ```sh
-python3 -m venv .venv
+python3.13 -m venv .venv
 source .venv/bin/activate
 python -m pip install -r requirements.txt
 ```
