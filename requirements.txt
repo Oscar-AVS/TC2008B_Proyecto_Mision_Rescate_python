@@ -1,0 +1,5 @@
+mesa==3.5.0
+matplotlib
+nbconvert
+ipykernel
+networkx
