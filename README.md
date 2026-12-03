@@ -28,41 +28,60 @@ print(model.datacollector.get_model_vars_dataframe().tail())
 
 El modelo vive en `Models/rescue.py`. Reutiliza el tablero, los bordes, las
 amenazas y las constantes del proyecto. El cuaderno importa el mismo modelo
-y obtiene los datos de Mesa. Cada llamada a `step()` completa una ronda y
-`events` conserva los eventos de la última ronda para una integración posterior.
+y obtiene los datos de Mesa. Cada llamada a `step()` completa el turno de un astronauta y
+`events` conserva los eventos de la último turno para una integración posterior.
 
-## Reglas adoptadas
+## Reglas de la actividad
 
-- Una ronda activa a cada astronauta una vez en orden aleatorio. Cada uno
-  gana 4 PA y puede acumular hasta 8. Después hay una tormenta y se reponen PDI.
-  Las tiradas de tormenta tienen un generador separado para que ambas estrategias
-  reciban las mismas tiradas por ronda con la misma semilla.
-- El mapa reproduce la distribución de `SampleScene.unity`. Los astronautas
-  empiezan en las posiciones de la escena, guardadas en `Models/config.py` por
-  orden de ID. Pueden compartir casilla y permanecen dentro del tablero.
-  Las cuatro compuertas exteriores empiezan cerradas como en Unity. Un rescate
-  se completa desde la casilla interior de salida, sin cruzar el perímetro.
-  Las posiciones iniciales de los PDI y la radiación se conservan del reto.
-- El movimiento usa los costos de configuración e incluye contener el peligro
-  de destino. Con carga, entrar en meteorito cuesta 2 PA de movimiento más
-  1 PA de contención y entrar a radiación está prohibido. También se puede
-  despejar la casilla propia o una vecina a través de un borde transitable.
-- Explorar, recoger a un extraterrestre revelado y completar su rescate cuestan
-  1 PA cada uno. Una falsa alarma desaparece tras revelarse. Se repone hasta
-  tres PDI en casillas libres con la bolsa restante, respetando los totales
-  de 10 extraterrestres y 5 falsas alarmas.
-- La radiación recién generada elimina a los extraterrestres del PDI afectado
-  y a los que se estén transportando en esa casilla. Los astronautas permanecen
-  activos. Los eventos conservan la revelación, incluso cuando el PDI se retira.
-- En modo aleatorio, los astronautas priorizan explorar, recoger y rescatar
-  cuando pueden hacerlo y sortean entre las demás acciones legales. En modo
-  inteligente, comparten reservas de objetivos durante la ronda, usan Dijkstra
-  para escoger un objetivo alcanzable y A* con distancia Manhattan para ir a
-  una salida al transportar una víctima. Penalizan los golpes al planear rutas.
-  El modo inteligente abre compuertas al planear un cruce y puede cerrarlas
-  frente a radiación cuando otros astronautas ya atienden los objetivos.
-  Ambos modos tienen las mismas acciones y costos disponibles.
-- Se gana al rescatar a 7 extraterrestres. La partida termina en derrota al
-  acumular 24 de daño, 4 pérdidas o completar 300 rondas sin ganar. En una
-  comprobación simultánea, daño y pérdidas tienen prioridad sobre victoria,
-  y una victoria en la última ronda tiene prioridad sobre el límite de tiempo.
+- Cada turno activa a un astronauta en orden rotativo por ID. Recibe 4 PA y puede
+  acumular hasta 8. Después de las acciones se ejecutan la tormenta, la propagación,
+  la reposición de PDI y el chequeo de fin, en ese orden.
+- El mapa reproduce `SampleScene.unity`. Hay seis astronautas, cuatro salidas,
+  tres PDI iniciales, diez casillas con radiación y cero meteoritos al inicio.
+  Las posiciones iniciales de agentes se guardan en `Models/config.py`.
+- Entrar sin carga a una casilla vacía, con meteorito o con radiación cuesta
+  1, 2 o 3 PA respectivamente. Con carga el movimiento cuesta 2 PA. Se evita
+  la radiación y se deja libre cualquier PDI oculto hasta que llegue un agente
+  sin carga. Abrir o cerrar cuesta 1 PA. Romper una pared cuesta 4 PA y suma
+  1 de daño. Las explosiones conservan el daño gradual de paredes.
+- El PDI se revela al entrar. Una falsa alarma desaparece y una víctima se
+  carga de inmediato. Al llegar a la casilla de una salida se completa el
+  rescate. Se reponen hasta tres señales ocultas mientras haya reserva y espacio.
+- Una casilla que se vuelve radiactiva destruye su PDI y aturde a los
+  astronautas presentes. Cada astronauta pierde la víctima que cargaba y
+  vuelve a la nave más cercana por distancia Manhattan. En empate se usa
+  el orden de salidas de `final.txt`. Los bordes cerrados bloquean la propagación.
+- El modo aleatorio sortea entre todas las acciones legales que puede pagar.
+  El inteligente reparte los PDI por costo estimado, usa A* con Manhattan para
+  buscarlos y Dijkstra para volver con carga. Planea hasta cuatro pasos hacia
+  el objetivo intermedio, ejecuta el primero y vuelve a evaluar. Guarda PA si
+  la siguiente acción no es pagable. Rompe paredes si no hay otra ruta.
+- Se gana con 7 rescatados y se pierde con 4 pérdidas o 24 puntos de daño.
+  En un chequeo simultáneo, la derrota tiene prioridad.
+
+## API local para Unity
+
+Con el entorno virtual activado, ejecuta `python app.py` para iniciar Flask
+en `http://127.0.0.1:5001`. El servidor mantiene una partida en memoria.
+
+| Ruta | Acción |
+| --- | --- |
+| `POST /start` | Crea una partida con `{"mode":"random"}` o `{"mode":"intelligent","seed":7}`. La semilla es opcional. |
+| `GET /estado` | Lee el estado actual. |
+| `POST /paso` | Ejecuta el turno de un astronauta. Si la partida terminó, devuelve su estado final. |
+| `POST /reset` | Vuelve al turno 0 con la misma modalidad y semilla. |
+
+Las cuatro rutas devuelven el estado completo cuando tienen éxito. Un inicio
+inválido devuelve HTTP 400. Consultar, avanzar o reiniciar sin partida devuelve
+HTTP 409. Ambos errores devuelven un objeto con `error`.
+
+Los campos existentes de `SimulationData.cs` conservan sus nombres. Las
+coordenadas del estado usan base 0. `edges` incluye un registro por borde
+físico con su tipo inicial (`wall`, `door` u `open`) y su estado actual.
+Los ID de los PDI identifican casillas. Los PDI activos están ocultos. El evento `victim` registra la revelación y
+`carryingAlien` indica quién transporta un extraterrestre.
+
+`events` es un campo adicional con los eventos de la último turno. Conserva
+el formato del modelo, incluidas las falsas alarmas. Las tiradas
+`dado1` y `dado2` están en base 1. El DTO actual de Unity recoge el estado
+y requiere un campo adicional para consumir los eventos.
