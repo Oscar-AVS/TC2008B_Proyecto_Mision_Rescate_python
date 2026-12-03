@@ -3,3 +3,4 @@ matplotlib
 nbconvert
 ipykernel
 networkx
+Flask==3.1.3
