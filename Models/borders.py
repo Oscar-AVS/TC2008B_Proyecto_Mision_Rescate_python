@@ -41,6 +41,12 @@ class GestorBordes:
             return True
         return False
 
+    def romper_pared(self, c1, c2):
+        # el astronauta abre la pared de un golpe y suma un daño
+        if self.obtener_estado(c1, c2) in (PARED_INTACTA, PARED_DANADA):
+            self.establecer_borde(c1, c2, BORDE_ABIERTO)
+            self.dano_total += 1
+
     # Aplica 1 de daño a una pared para que pase de intacta a dañada a abierta (o None si no hay pared)
     def golpear_pared(self, c1, c2):
         estado = self.obtener_estado(c1, c2)
